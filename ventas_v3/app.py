@@ -237,6 +237,18 @@ def api_eliminar_venta(vid):
 
 # ── API Reportes ──────────────────────────────────────────────────────────────
 
+@app.route("/api/primer-mes", methods=["GET"])
+def api_primer_mes():
+    user = get_user()
+    if not user: return jsonify({"error": "No autenticado"}), 401
+    q = sb.table("ventas").select("fecha")
+    if not is_admin(user):
+        q = q.eq("user_email", user.email)
+    r = q.order("fecha", desc=False).limit(1).execute()
+    if r.data:
+        return jsonify({"mes": str(r.data[0]["fecha"])[:7]})
+    return jsonify({"mes": datetime.now().strftime("%Y-%m")})
+
 @app.route("/api/reportes", methods=["GET"])
 def api_reportes():
     user = get_user()
