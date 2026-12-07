@@ -776,15 +776,25 @@ function updateMetrics(){
 }
 
 // ── REPORTES ──────────────────────────────────────────────────────────────
-function buildMesSelect(){
+async function buildMesSelect(){
   const sel=document.getElementById('sel-mes');
   const now=new Date();
+  let inicio=new Date(now.getFullYear(), now.getMonth(), 1);
+  try{
+    const r=await fetch('/api/primer-mes');
+    const j=await r.json();
+    if(j.mes){
+      const [y,m]=j.mes.split('-').map(Number);
+      inicio=new Date(y, m-1, 1);
+    }
+  }catch(e){ inicio=new Date(now.getFullYear()-2, 0, 1); }
   sel.innerHTML='';
-  for(let i=0;i<12;i++){
-    const d=new Date(now.getFullYear(), now.getMonth()-i, 1);
+  let d=new Date(now.getFullYear(), now.getMonth(), 1);
+  while(d>=inicio){
     const val=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
     const label=`${MESES[d.getMonth()]} ${d.getFullYear()}`;
     sel.innerHTML+=`<option value="${val}">${label}</option>`;
+    d=new Date(d.getFullYear(), d.getMonth()-1, 1);
   }
 }
 
