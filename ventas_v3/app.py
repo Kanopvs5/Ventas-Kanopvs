@@ -1,6 +1,10 @@
 from flask import Flask, render_template, request, jsonify, send_file, session, redirect
 import os, io
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
+
+# Colombia = UTC-5 todo el año (sin horario de verano). Render corre en UTC.
+def ahora():
+    return datetime.now(timezone(timedelta(hours=-5)))
 from supabase import create_client
 
 app = Flask(__name__)
@@ -180,12 +184,12 @@ def api_registrar_venta():
     data       = request.get_json()
     pid        = data["producto_id"]
     cant       = int(data["cantidad"])
-    fecha      = data.get("fecha") or datetime.now().strftime("%Y-%m-%d")
+    fecha      = data.get("fecha") or ahora().strftime("%Y-%m-%d")
     talla      = data.get("talla")
     subprod_id = data.get("subproducto_id")
     modelo     = data.get("modelo","")
 
-    hoy = datetime.now().strftime("%Y-%m-%d")
+    hoy = ahora().strftime("%Y-%m-%d")
     if not is_admin(user) and fecha != hoy:
         return jsonify({"error": "Solo el admin puede registrar en otras fechas"}), 403
 
@@ -218,7 +222,7 @@ def api_registrar_venta():
         "total":           producto["precio"] * cant,
         "ganancia_total":  producto["ganancia"] * cant,
         "fecha":           fecha,
-        "hora":            datetime.now().strftime("%H:%M"),
+        "hora":            ahora().strftime("%H:%M"),
         "user_id":         session.get("user_id"),
         "user_email":      user.email,
         "talla":           talla,
@@ -247,13 +251,13 @@ def api_primer_mes():
     r = q.order("fecha", desc=False).limit(1).execute()
     if r.data:
         return jsonify({"mes": str(r.data[0]["fecha"])[:7]})
-    return jsonify({"mes": datetime.now().strftime("%Y-%m")})
+    return jsonify({"mes": ahora().strftime("%Y-%m")})
 
 @app.route("/api/reportes", methods=["GET"])
 def api_reportes():
     user = get_user()
     if not user: return jsonify({"error": "No autenticado"}), 401
-    mes = request.args.get("mes", datetime.now().strftime("%Y-%m"))
+    mes = request.args.get("mes", ahora().strftime("%Y-%m"))
 
     if is_admin(user):
         r = sb.table("ventas").select("*").like("fecha", f"{mes}%").execute()
@@ -317,7 +321,7 @@ def exportar_excel():
     headers = ["Fecha","Producto","Modelo","Talla","Marca","Precio","Cant.","Total","Ganancia","Vendedor"]
     widths  = [14,20,12,8,18,14,8,14,14,22]
     ws.merge_cells(f"A1:J1")
-    ws["A1"] = f"Exportado el {datetime.now().strftime('%d/%m/%Y %H:%M')}"
+    ws["A1"] = f"Exportado el {ahora().strftime('%d/%m/%Y %H:%M')}"
     ws["A1"].font = Font(bold=True, name="Arial", size=12); ws["A1"].alignment = ctr
     ws.row_dimensions[1].height = 28
     for col,(h,w) in enumerate(zip(headers,widths),1):
@@ -339,7 +343,7 @@ def exportar_excel():
 
     buf=io.BytesIO(); wb.save(buf); buf.seek(0)
     return send_file(buf,mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                     as_attachment=True,download_name=f"ventas_{datetime.now().strftime('%Y%m%d_%H%M')}.xlsx")
+                     as_attachment=True,download_name=f"ventas_{ahora().strftime('%Y%m%d_%H%M')}.xlsx")
 
 @app.route("/api/exportar/pdf")
 def exportar_pdf():
@@ -363,7 +367,7 @@ def exportar_pdf():
     doc=SimpleDocTemplate(buf,pagesize=landscape(A4),topMargin=1.5*cm,bottomMargin=1.5*cm,leftMargin=1.5*cm,rightMargin=1.5*cm)
     styles=getSampleStyleSheet()
     elems=[Paragraph("Reporte de Ventas — KiddoShoes",ParagraphStyle("t",parent=styles["Heading1"],fontSize=14,spaceAfter=4)),
-           Paragraph(f"Generado el {datetime.now().strftime('%d/%m/%Y %H:%M')}",ParagraphStyle("s",parent=styles["Normal"],fontSize=8,spaceAfter=12))]
+           Paragraph(f"Generado el {ahora().strftime('%d/%m/%Y %H:%M')}",ParagraphStyle("s",parent=styles["Normal"],fontSize=8,spaceAfter=12))]
     hdr=["Fecha","Producto","Modelo","Talla","Marca","Precio","Cant.","Total","Ganancia"]
     rows=[hdr]; total_v=gan_v=0
     for v in ventas:
@@ -379,7 +383,7 @@ def exportar_pdf():
         ("FONTNAME",(0,1),(-1,-1),"Helvetica"),("GRID",(0,0),(-1,-1),0.4,colors.HexColor("#E2E0D8")),
         ("ROWHEIGHT",(0,0),(-1,-1),0.55*cm),("BACKGROUND",(0,-1),(-1,-1),colors.HexColor("#EAF3DE"))]))
     elems.append(t); doc.build(elems); buf.seek(0)
-    return send_file(buf,mimetype="application/pdf",as_attachment=True,download_name=f"reporte_{datetime.now().strftime('%Y%m%d_%H%M')}.pdf")
+    return send_file(buf,mimetype="application/pdf",as_attachment=True,download_name=f"reporte_{ahora().strftime('%Y%m%d_%H%M')}.pdf")
 
 if __name__ == "__main__":
     print("🚀 Servidor iniciado en http://127.0.0.1:5000")
