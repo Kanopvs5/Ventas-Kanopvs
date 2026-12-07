@@ -424,7 +424,7 @@ const COLORES = [
 ];
 
 const fmt = n => '$' + Number(n).toLocaleString('es-CO');
-const hoy = () => new Date().toISOString().slice(0,10);
+const hoy = () => new Date().toLocaleDateString('en-CA',{timeZone:'America/Bogota'});
 let productos=[], ventas=[], subproductos=[], inventario=[];
 let histDesbloqueado=false, ordenAscendente=false, ordenHistAscendente=true;
 let chartTop=null, chartDias=null;
